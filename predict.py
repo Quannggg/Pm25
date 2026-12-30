@@ -65,3 +65,9 @@ rec = pd.DataFrame([{"date": str(tomorrow.date()), "pred": round(pred, 1),
 if os.path.exists("predictions.csv"):
     rec = pd.concat([pd.read_csv("predictions.csv"), rec])
 rec.drop_duplicates("date", keep="first").to_csv("predictions.csv", index=False)
+
+log = pd.read_csv("predictions.csv")
+actual = {str(d.date()): round(v, 1) for d, v in daily.dropna().items()}
+old = log["actual"] if "actual" in log else pd.Series(np.nan, index=log.index)
+log["actual"] = log.date.map(actual).combine_first(old)
+log.to_csv("predictions.csv", index=False)
