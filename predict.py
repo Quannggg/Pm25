@@ -25,10 +25,19 @@ pm = pm[(pm >= 0) & (pm < 1000)].sort_index()
 g = pm.resample("D")
 days = pd.date_range(today - pd.Timedelta(days=6), today)
 daily = g.mean().where(g.count() >= 18).reindex(days)
+
+if os.path.exists("predictions.csv"):
+    log = pd.read_csv("predictions.csv")
+    actual = {str(d.date()): round(v, 1) for d, v in daily.dropna().items()}
+    old = log["actual"] if "actual" in log else pd.Series(np.nan, index=log.index)
+    log["actual"] = log.date.map(actual).combine_first(old)
+    log.to_csv("predictions.csv", index=False)
+
 if pd.isna(daily[today]):
     print("Số giờ có dữ liệu mỗi ngày:\n", g.count())
     print("Bản ghi mới nhất:", pm.index.max())
-    raise SystemExit("Hôm nay chưa đủ 18 giờ dữ liệu, không dự báo.")
+    print("Chưa đủ 18 giờ dữ liệu, không dự báo.")
+    raise SystemExit(0)   
 
 # 2. Thời tiết hôm nay và ngày mai
 names = ["temperature_2m", "relative_humidity_2m", "precipitation",
@@ -62,12 +71,3 @@ print(f"PM2.5 dự báo ngày {tomorrow.date()}: {pred:.1f} µg/m³")
 
 rec = pd.DataFrame([{"date": str(tomorrow.date()), "pred": round(pred, 1),
                      "baseline": round(daily[today], 1)}])
-if os.path.exists("predictions.csv"):
-    rec = pd.concat([pd.read_csv("predictions.csv"), rec])
-rec.drop_duplicates("date", keep="first").to_csv("predictions.csv", index=False)
-
-log = pd.read_csv("predictions.csv")
-actual = {str(d.date()): round(v, 1) for d, v in daily.dropna().items()}
-old = log["actual"] if "actual" in log else pd.Series(np.nan, index=log.index)
-log["actual"] = log.date.map(actual).combine_first(old)
-log.to_csv("predictions.csv", index=False)
